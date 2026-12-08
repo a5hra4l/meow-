@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0e17">
+<title>meow</title>
+<style>
+:root{--bg:#0b0e17;--panel:#141a29;--field:#1b2234;--text:#edf0ff;--muted:#929db6;--line:#2a344b;--accent:#9888ff;--accent2:#62dfc1}
+[data-theme="light"]{--bg:#f3f5fb;--panel:#fff;--field:#f0f2fa;--text:#171b2b;--muted:#68718a;--line:#dfe3ef;--accent:#6955db;--accent2:#087e69}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% 0%,#8b76ff18,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:22px}
+main{width:min(760px,100%)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#10131d;font-size:21px;font-weight:900}
+h1{font-size:21px;margin:0;letter-spacing:-.4px}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.theme,.tab,.copy{border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:10px;padding:9px 13px}
+.theme:hover,.tab:hover,.copy:hover{border-color:var(--accent)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.tab{padding:12px;font-weight:650;color:var(--muted)}
+.tab.active{background:var(--panel);border-color:var(--accent);color:var(--text);box-shadow:inset 0 -2px var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,27px);box-shadow:0 18px 55px #0003}
+.view{display:none}.view.active{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+h2{font-size:18px;margin:0 0 20px}
+.field{margin:15px 0}
+label{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:7px}
+input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:var(--field);color:var(--text);padding:12px;outline:none}
+textarea{min-height:145px;resize:vertical;line-height:1.6}
+input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #9888ff22}
+.primary{width:100%;border:0;border-radius:11px;background:var(--accent);color:white;padding:12px 16px;font-weight:750;margin-top:5px}
+.primary:hover{filter:brightness(1.08)}
+.output{min-height:145px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);border-radius:11px;padding:13px;font-family:ui-monospace,Consolas,monospace}
+.output-actions{display:flex;justify-content:flex-end;margin-top:9px}
+.copy{font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:16px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,15px);opacity:0;background:var(--text);color:var(--bg);padding:9px 14px;border-radius:9px;transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:480px){body{padding:15px}.panel{border-radius:14px}.tabs{gap:7px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><div class="logo">⌘</div><div><h1>meow</h1><div class="sub">Encryption &amp; Decryption</div></div></div>
+  <button class="theme" id="themeBtn" type="button">☼</button>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" type="button" data-view="encrypt">Encryption</button>
+  <button class="tab" type="button" data-view="decrypt">Decryption</button>
+</nav>
+
+<section class="panel">
+  <div class="view active" id="encrypt">
+    <h2>Encryption</h2>
+    <div class="field"><label for="plainInput">Message</label><textarea id="plainInput" placeholder="Enter your message"></textarea></div>
+    <div class="field"><label for="encDate">Date</label><input type="date" id="encDate"></div>
+    <button class="primary" id="encryptBtn" type="button">Encrypt</button>
+    <div class="field"><label>Encrypted message</label><div class="output" id="encOutput"></div><div class="output-actions"><button class="copy" id="copyEnc" type="button">Copy</button></div></div>
+  </div>
+
+  <div class="view" id="decrypt">
+    <h2>Decryption</h2>
+    <div class="field"><label for="cipherInput">Encrypted message</label><textarea id="cipherInput" placeholder="Enter encrypted message"></textarea></div>
+    <div class="field"><label for="decDate">Date</label><input type="date" id="decDate"></div>
+    <button class="primary" id="decryptBtn" type="button">Decrypt</button>
+    <div class="field"><label>Decrypted message</label><div class="output" id="decOutput"></div><div class="output-actions"><button class="copy" id="copyDec" type="button">Copy</button></div></div>
+  </div>
+</section>
+<footer>meow</footer>
+</main>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+"use strict";
+const STANDARD="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const BASE="AQUICKBROWNFXJMPSVETHLZDYG";
+const MONTH_LENGTHS=[31,28,31,30,31,30,31,31,30,31,30,31];
+function parseDate(value){
+  if(!value)return new Date();
+  const [y,m,d]=value.split("-").map(Number);
+  return new Date(y,m-1,d,12);
+}
+function rotationDay(date){
+  let total=0;
+  for(let m=0;m<date.getMonth();m++)total+=MONTH_LENGTHS[m];
+  return total+Math.min(date.getDate(),MONTH_LENGTHS[date.getMonth()]);
+}
+function alphabetForDay(day){
+  const shift=(day-1)%365;
+  return BASE.slice(shift)+BASE.slice(0,shift);
+}
+function transform(text,day,decrypt=false){
+  const custom=alphabetForDay(day);
+  const from=decrypt?custom:STANDARD;
+  const to=decrypt?STANDARD:custom;
+  const map=new Map([...from].map((letter,index)=>[letter,to[index]]));
+  return [...text].map(char=>{
+    const upper=char.toUpperCase();
+    if(!map.has(upper))return char;
+    const result=map.get(upper);
+    return char===upper?result:result.toLowerCase();
+  }).join("");
+}
+function switchView(name){
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active",el.id===name));
+  document.querySelectorAll(".tab").forEach(el=>el.classList.toggle("active",el.dataset.view===name));
+}
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>switchView(btn.dataset.view)));
+document.getElementById("themeBtn").addEventListener("click",()=>{
+  const root=document.documentElement;
+  root.dataset.theme=root.dataset.theme==="light"?"dark":"light";
+});
+document.getElementById("encryptBtn").addEventListener("click",()=>{
+  const day=rotationDay(parseDate(document.getElementById("encDate").value));
+  document.getElementById("encOutput").textContent=transform(document.getElementById("plainInput").value,day);
+});
+document.getElementById("decryptBtn").addEventListener("click",()=>{
+  const day=rotationDay(parseDate(document.getElementById("decDate").value));
+  document.getElementById("decOutput").textContent=transform(document.getElementById("cipherInput").value,day,true);
+});
+async function copyOutput(id){
+  const text=document.getElementById(id).textContent;
+  if(!text)return;
+  try{await navigator.clipboard.writeText(text)}
+  catch(e){const el=document.createElement("textarea");el.value=text;document.body.appendChild(el);el.select();document.execCommand("copy");el.remove()}
+  const toast=document.getElementById("toast");toast.classList.add("show");setTimeout(()=>toast.classList.remove("show"),1300);
+}
+document.getElementById("copyEnc").addEventListener("click",()=>copyOutput("encOutput"));
+document.getElementById("copyDec").addEventListener("click",()=>copyOutput("decOutput"));
+const today=new Date();
+const localToday=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+document.getElementById("encDate").value=localToday;
+document.getElementById("decDate").value=localToday;
+</script>
+</body>
+</html>
